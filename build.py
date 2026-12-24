@@ -68,19 +68,26 @@ def hero(theme):
         for x in range(mask.width):
             if mask.getpixel((x, y)):
                 b += sq(left + x*cell, 80 + y*cell, cell-2, ACCENT, i); i += 1
-    cols, rows, c = 76, 85, 3.5
+    # profile picture jaisa: asli rang, gol background aur laal glow
+    n, c, x0, y0 = 80, 3.45, 14, 22
     full = Image.open("photo.png").convert("RGBA")
-    # aankhein, bhanwein aur honth wazeh karne ke liye local contrast
-    lum = full.convert("L").filter(ImageFilter.UnsharpMask(radius=9, percent=170, threshold=0))
-    g = lum.resize((cols, rows), Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=1, percent=90))
-    im = full.resize((cols, rows), Image.LANCZOS)
-    g = ImageOps.autocontrast(g, cutoff=1, mask=im.getchannel("A").point(lambda v: 255 if v > 127 else 0))
+    side = max(full.size)
+    sq_im = Image.new("RGBA", (side, side))
+    sq_im.paste(full, ((side-full.width)//2, side-full.height))
+    im = sq_im.resize((n, n), Image.LANCZOS)
     groups = [""]*8
-    for y in range(rows):
-        for x in range(cols):
-            if im.getpixel((x, y))[3] > 127:
-                v = g.getpixel((x, y))/255
-                groups[(x*7+y*3) % 8] += f'<rect x="{24+x*c:.1f}" y="{12+y*c:.1f}" width="3" height="3" fill="{ACCENT}" opacity="{.06+.94*v**1.8:.2f}"/>'
+    for y in range(n):
+        for x in range(n):
+            dist = ((x-(n-1)/2)**2 + (y-(n-1)/2)**2) ** .5
+            if dist > n/2: continue
+            r, gr, bl, al = im.getpixel((x, y))
+            back = (44, 62, 74) if y < n*.6 else (30, 42, 52)
+            t = al/255
+            col = [round(v*t + k*(1-t)) for v, k in zip((r, gr, bl), back)]
+            near = any(im.getpixel((min(n-1, max(0, x+dx)), min(n-1, max(0, y+dy))))[3] > 127 for dx in (-2, 0, 2) for dy in (-2, 0, 2))
+            if al < 128 and near and y < n*.65: col = [170, 40, 45]
+            if dist > n/2-1.2: col = [200, 205, 212]
+            groups[(x*7+y*3) % 8] += f'<rect x="{x0+x*c:.1f}" y="{y0+y*c:.1f}" width="3.15" height="3.15" fill="#{col[0]:02x}{col[1]:02x}{col[2]:02x}"/>'
     b += "".join(f'<g class="p d{k}">{v}</g>' for k, v in enumerate(groups))
     b += text(left, 235, TAGLINE, fg, 13, True) + text(left, 258, EDUCATION, fg, 13) + sq(left, 272, 9, ACCENT) + text(left+16, 281, CITY, "#8b949e", 13)
     card("hero", theme, 320, b)
